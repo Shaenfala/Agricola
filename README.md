@@ -1,2 +1,0 @@
-# Agricola
-App Test
