@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#294632"><link rel="manifest" href="manifest.webmanifest">
+<title>Agricola App – Bauernhofspiel</title>
+<style>
+:root{--g:#294632;--cream:#f4efdf;--paper:#fffaf0;--line:#d9d0ba;--gold:#d8aa55;--ink:#263328;--red:#9d4939}
+*{box-sizing:border-box}body{margin:0;background:#e8e3d4;color:var(--ink);font:15px system-ui}.app{max-width:900px;margin:auto;min-height:100vh;background:var(--cream)}
+button,select,input{font:inherit;border:0;border-radius:12px;padding:11px;background:var(--g);color:white;font-weight:650}button:disabled{opacity:.35}.top{background:var(--g);color:white;padding:15px;position:sticky;top:0;z-index:4}.top h1{font:27px Georgia;margin:0}.sub,.muted{font-size:12px;opacity:.72}.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.pips{display:flex;gap:5px;margin-top:12px}.pip{height:5px;background:#ffffff35;border-radius:8px;flex:1}.pip.done{background:var(--gold)}
+nav{display:flex;gap:5px;padding:8px;background:#e7e0ce;position:sticky;top:88px;z-index:4;overflow:auto}nav button{background:transparent;color:var(--g);white-space:nowrap;padding:8px 11px}nav button.active{background:var(--g);color:white}.main{padding:13px}.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 4px 16px #18271812}.title{font:700 19px Georgia;margin:0 0 10px}.players{display:flex;gap:7px;overflow:auto;margin-bottom:12px}.players button{white-space:nowrap;background:#fffaf0;color:var(--ink);border:1px solid var(--line)}.players button.sel{background:var(--g);color:white}
+.res{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.res div{background:#f1ead8;border-radius:10px;padding:8px 4px;text-align:center}.res b{display:block;font-size:18px}.res span{font-size:11px}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.act{background:#fffaf0;color:var(--ink);border:1px solid var(--line);text-align:left;min-height:68px}.act b{display:block;color:var(--g)}.act small{display:block;font-weight:400;color:#777;font-size:11px;margin-top:4px}.primary{width:100%;margin-top:8px}.secondary{background:#e8e0cd;color:var(--g)}.danger{background:#f3e2dd;color:var(--red)}
+.farm{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;max-width:500px;margin:auto}.plot{aspect-ratio:1;border:1px solid #b8aa8c;border-radius:8px;background:#e7dfc9;display:grid;place-content:center;text-align:center;font-size:18px;min-width:0}.plot small{font-size:9px}.house{background:#d7b78c}.field{background:#d8bb72}.pasture{background:#a9bf8c}.stable{background:#b4a08b}.crop{background:#d6c16d}
+.note{background:#f7edcf;border:1px solid #e6d39e;border-radius:12px;padding:10px;margin-bottom:10px;font-size:13px}.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.playing{background:#f3e7c9;border:1px solid #d5c49e;border-radius:12px;padding:11px;min-height:90px}.playing b{display:block;margin-bottom:6px;color:#654a28}.line{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0;gap:8px}.pill{display:inline-block;background:#e9e1cf;border-radius:20px;padding:4px 8px;font-size:11px;margin:2px}.foot{text-align:center;padding:15px;color:#888;font-size:11px}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.smallbtn{padding:7px 9px;font-size:12px}.label{font-size:12px;color:#6b725f;margin:6px 0}.animal{font-size:21px}@media(min-width:650px){.actions{grid-template-columns:repeat(3,1fr)}.res{grid-template-columns:repeat(7,1fr)}}
+</style></head>
+<body><div class="app">
+<header class="top"><div class="row"><div><h1>Agricola App</h1><div class="sub">Ein eigenständiges Bauernhof-Aufbauspiel · 2–4 Personen</div></div><div style="font-size:30px">🌾</div></div><div class="row" style="margin-top:11px"><b id="round">Neues Spiel</b><span id="stage" class="sub">Gemeinsam am Tisch</span></div><div class="pips" id="pips"></div></header>
+<nav><button class="active" data-tab="spiel">Spiel</button><button data-tab="hof">Mein Hof</button><button data-tab="tiere">Tiere</button><button data-tab="karten">Karten</button><button data-tab="wertung">Wertung</button></nav>
+<main class="main" id="main"></main><div class="foot">Agricola App · eigenständiger digitaler Prototyp · Spielstand wird auf diesem Gerät gespeichert</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const RES=['wood','clay','reed','stone','food','grain','veg'], LABELS=['Holz','Lehm','Schilf','Stein','Nahrung','Getreide','Gemüse'], ICONS=['🪵','🧱','🌾','🪨','🍞','🌽','🥕'];
+const harvests=[4,7,9,11,13,14];
+const actions=[
+{id:'wood',name:'Wald',icon:'🪵',desc:'Holz sammeln',gain:{wood:3},stack:'wood'},
+{id:'clay',name:'Lehmgrube',icon:'🧱',desc:'Lehm sammeln',gain:{clay:2},stack:'clay'},
+{id:'reed',name:'Schilfufer',icon:'🌾',desc:'Schilf sammeln',gain:{reed:1},stack:'reed'},
+{id:'stone',name:'Steinbruch',icon:'🪨',desc:'Stein sammeln',gain:{stone:1},stack:'stone'},
+{id:'food',name:'Tagelohn',icon:'🍞',desc:'2 Nahrung',gain:{food:2}},
+{id:'fish',name:'Fischfang',icon:'🐟',desc:'Nahrung sammeln',gain:{food:1},stack:'fish'},
+{id:'plow',name:'Acker bestellen',icon:'🟫',desc:'Ein Feld anlegen'},
+{id:'seed',name:'Saatgut',icon:'🌱',desc:'Getreide und Gemüse erhalten',gain:{grain:1,veg:1}},
+{id:'sow',name:'Aussaat',icon:'🌱',desc:'Getreide oder Gemüse säen'},
+{id:'family',name:'Familie vergrößern',icon:'👨‍👩‍👧',desc:'Ein Familienmitglied aufnehmen'},
+{id:'room',name:'Haus erweitern',icon:'🏠',desc:'5 Holz + 2 Schilf'},
+{id:'fence',name:'Weide einzäunen',icon:'🐑',desc:'2 Holz je Weidenfeld'},
+{id:'stable',name:'Stall bauen',icon:'🐴',desc:'2 Holz'},
+{id:'sheep',name:'Schafmarkt',icon:'🐑',desc:'Schafe aufnehmen'},
+{id:'boar',name:'Wildschweinmarkt',icon:'🐗',desc:'Wildschweine aufnehmen'},
+{id:'cattle',name:'Rindermarkt',icon:'🐄',desc:'Rinder aufnehmen'},
+{id:'card',name:'Kleine Anschaffung',icon:'🧺',desc:'Eine Hofkarte erhalten'},
+{id:'hearth',name:'Kochstelle',icon:'🔥',desc:'3 Lehm – Tiere zu Nahrung'},
+{id:'bake',name:'Brot backen',icon:'🥖',desc:'Getreide in Nahrung umwandeln'}
+];
+const deck=[
+['Kräutergarten','Bei jeder Ernte erhältst du 1 zusätzliche Nahrung.','passive'],
+['Holzlager','Wenn du den Wald nutzt, erhältst du 1 zusätzliches Holz.','passive'],
+['Saatgutkiste','Bei der Aktion Saatgut erhältst du 1 zusätzliches Getreide.','passive'],
+['Gemüsegarten','Bei jeder Ernte erhältst du 1 zusätzliches Gemüse.','passive'],
+['Hühnerhof','Dein Hof erhält 1 zusätzlichen Tierplatz.','passive'],
+['Backstube','Beim Brotbacken erhältst du je Getreide 1 zusätzliche Nahrung.','passive'],
+['Werkzeugbank','Beim Bau eines Stalls kostet dieser 1 Holz weniger.','passive'],
+['Vorratskammer','Zu Spielende zählt jede vollständige Ressourcengruppe als Bonus.','passive'],
+['Milchkrug','Bei jeder Ernte erhältst du 1 Nahrung, wenn du mindestens 1 Rind hältst.','passive'],
+['Gemüsesuppe','Du darfst bei einer Ernte Gemüse in 3 Nahrung umwandeln.','passive'],
+['Saatpflege','Bei jeder Aussaat erhältst du 1 Nahrung.','passive'],
+['Holzschuhe','Einmal im Spiel: Erhalte 2 Nahrung.','once']
+];
+let G=null,tab='spiel';
+const freshPlayer=(i)=>({name:'Person '+(i+1),res:{wood:0,clay:0,reed:0,stone:0,food:3,grain:0,veg:0},family:2,used:[],farm:Array(15).fill('empty'),rooms:2,cards:[],animals:{sheep:0,boar:0,cattle:0},debt:0,harvestScore:0,once:[]});
+function save(){try{localStorage.setItem('hofleben_save',JSON.stringify({G,tab}))}catch(e){}}
+function load(){try{let x=JSON.parse(localStorage.getItem('hofleben_save'));if(x&&x.G){G=x.G;tab=x.tab||'spiel';render();return true}}catch(e){}return false}
+function setup(){$('#main').innerHTML=`<div class="card"><div style="font-size:44px;text-align:center">🌾🏡🐑</div><h2 class="title" style="text-align:center">Willkommen auf dem Hof</h2><p class="muted" style="text-align:center">Baue deinen Familienbetrieb auf, sammle Rohstoffe, bewirtschafte Felder und versorge deine Familie.</p><label>Anzahl der Personen</label><select id="count"><option value="2">2 Personen</option><option value="3">3 Personen</option><option value="4">4 Personen</option></select><button class="primary" onclick="start(+$('#count').value)">Neues Spiel beginnen</button>${localStorage.getItem('hofleben_save')?'<button class="primary secondary" onclick="load()">Gespeichertes Spiel fortsetzen</button>':''}</div><div class="card"><b>Spielumfang</b><p class="muted">14 Runden, Hofraster, Arbeiteraktionen, Ressourcen, Aussaat und Ernte, Tierhaltung mit Stall- und Weidekapazität, Kochstelle, Hofkarten, Ernährung, Spielstandspeicherung und Schlusswertung.</p><p class="muted">Eigenständiger digitaler Prototyp mit vereinfachten, eigens formulierten Karten und Regeln. Keine offizielle digitale Umsetzung; originale Kartentexte werden nicht verwendet.</p></div>`}
+function start(n){G={round:1,current:0,occupied:[],stack:{wood:3,clay:2,reed:1,stone:1,fish:1},market:{sheep:3,boar:2,cattle:2},log:[],players:Array.from({length:n},(_,i)=>freshPlayer(i)),message:'Das Spiel beginnt. Setzt abwechselnd eure Familienmitglieder ein.'};G.players.forEach(p=>{p.farm[0]='house';p.farm[1]='house'});tab='spiel';save();render()}
+function p(){return G.players[G.current]}function harvestRound(){return harvests.includes(G.round)}function stage(){return G.round<=4?1:G.round<=7?2:G.round<=9?3:G.round<=11?4:G.round<=13?5:6}
+function switchP(i){G.current=i;render()}
+function players(){return `<div class="players">${G.players.map((x,i)=>`<button class="${i===G.current?'sel':''}" onclick="switchP(${i})">${x.name}${i===G.current?' ●':''}</button>`).join('')}</div>`}
+function resource(q){return `<div class="res">${RES.map((k,i)=>`<div><b>${ICONS[i]} ${q.res[k]}</b><span>${LABELS[i]}</span></div>`).join('')}</div>`}
+function cardHas(q,name){return q.cards.some(c=>c[0]===name)}
+function addRes(q,values){Object.entries(values).forEach(([k,v])=>q.res[k]=(q.res[k]||0)+v)}
+function freePlot(q){return q.farm.indexOf('empty')}
+function countPlots(q,type){return q.farm.filter(x=>x===type).length}
+function animalCapacity(q){let pasture=countPlots(q,'pasture');let stables=countPlots(q,'stable');return pasture*2+stables+ (cardHas(q,'Hühnerhof')?1:0)}
+function animalsTotal(q){return q.animals.sheep+q.animals.boar+q.animals.cattle}
+function canUse(id){return !G.finished&&!G.occupied.includes(id)&&p().used.length<p().family}
+function use(id){
+ let q=p(),r=q.res;if(!canUse(id))return;let a=actions.find(x=>x.id===id),msg='';
+ if(a.stack){let amt=G.stack[a.stack]||0;if(a.stack==='wood'&&cardHas(q,'Holzlager'))amt++;if(a.stack==='fish')amt=Math.max(1,amt);if(a.stack==='wood'||a.stack==='clay'||a.stack==='reed'||a.stack==='stone'||a.stack==='fish'){let base=G.stack[a.stack]||0;addRes(q,{[a.stack==='fish'?'food':a.stack]:base+(a.stack==='wood'&&cardHas(q,'Holzlager')?1:0)});G.stack[a.stack]=0;msg=`${base+(a.stack==='wood'&&cardHas(q,'Holzlager')?1:0)} ${a.stack==='fish'?'Nahrung':LABELS[RES.indexOf(a.stack)]} gesammelt.`;}}
+ else switch(id){
+ case'food':addRes(q,{food:2});msg='2 Nahrung erhalten.';break;
+ case'plow':{let i=freePlot(q);if(i<0)return alert('Dein Hof ist voll.');q.farm[i]='field';msg='Ein Acker wurde angelegt.';break}
+ case'seed':addRes(q,{grain:1,veg:1,...(cardHas(q,'Saatgutkiste')?{grain:1}:{})});msg='Saatgut erhalten.';break;
+ case'sow':{let i=q.farm.indexOf('field');if(i<0||(!r.grain&&!r.veg))return alert('Du brauchst einen leeren Acker und Getreide oder Gemüse.');if(r.grain){r.grain--;q.farm[i]='cropgrain';msg='Getreide ausgesät.'}else{r.veg--;q.farm[i]='cropveg';msg='Gemüse gepflanzt.'}if(cardHas(q,'Saatpflege'))r.food++;break}
+ case'family':if(q.family>=5||q.rooms<q.family+1)return alert('Du brauchst einen freien Wohnraum.');q.family++;msg='Ein Familienmitglied ist hinzugekommen.';break;
+ case'room':{let i=freePlot(q);if(r.wood<5||r.reed<2||i<0)return alert('Benötigt: 5 Holz, 2 Schilf und ein freies Hoffeld.');r.wood-=5;r.reed-=2;q.rooms++;q.farm[i]='house';msg='Ein Wohnraum wurde gebaut.';break}
+ case'fence':{let i=freePlot(q);if(r.wood<2||i<0)return alert('Benötigt: 2 Holz und ein freies Hoffeld.');r.wood-=2;q.farm[i]='pasture';msg='Eine Weide wurde eingezäunt (Kapazität +2 Tiere).';break}
+ case'stable':{let i=freePlot(q),cost=cardHas(q,'Werkzeugbank')?1:2;if(r.wood<cost||i<0)return alert(`Benötigt: ${cost} Holz und ein freies Hoffeld.`);r.wood-=cost;q.farm[i]='stable';msg='Ein Stall wurde gebaut (Kapazität +1 Tier).';break}
+ case'sheep':case'boar':case'cattle':{let kind=id==='sheep'?'sheep':id==='boar'?'boar':'cattle',available=G.market[kind]||0,cap=animalCapacity(q)-animalsTotal(q);if(available<=0)return alert('Auf dem Markt sind derzeit keine Tiere verfügbar.');if(cap<=0)return alert('Du brauchst zuerst eine Weide oder einen Stall mit freier Tierkapazität.');let n=Math.min(available,cap);q.animals[kind]+=n;G.market[kind]-=n;msg=`${n} ${kind==='sheep'?'Schaf/Schafe':kind==='boar'?'Wildschwein(e)':'Rind(er)'} aufgenommen.`;break}
+ case'card':{let c=deck.find(c=>!q.cards.some(x=>x[0]===c[0]));if(!c)return alert('Alle Hofkarten dieses Prototyps sind bereits vergeben.');q.cards.push(c);msg='Hofkarte erhalten: '+c[0];break}
+ case'hearth':if(r.clay<3)return alert('Benötigt: 3 Lehm.');r.clay-=3;q.cards.push(['Kochstelle','Du kannst Tiere in Nahrung umwandeln.','hearth']);msg='Kochstelle gebaut.';break;
+ case'bake':if(r.grain<1)return alert('Du brauchst mindestens 1 Getreide.');if(!cardHas(q,'Backstube')&&!cardHas(q,'Kochstelle'))return alert('Zum Brotbacken benötigst du eine Backstube oder Kochstelle.');{let n=r.grain;r.grain=0;r.food+=n*(cardHas(q,'Backstube')?3:2);msg=`${n} Getreide zu Nahrung verarbeitet.`}break;
+ }
+ q.used.push(id);G.occupied.push(id);G.message=msg;advance();render();
+}
+function convertAnimals(){let q=p();if(!cardHas(q,'Kochstelle'))return alert('Du benötigst eine Kochstelle.');let options=['sheep','boar','cattle'].filter(k=>q.animals[k]>0);if(!options.length)return alert('Du hast keine Tiere.');let k=options[0],yield=k==='sheep'?2:k==='boar'?3:4;q.animals[k]--;q.res.food+=yield;G.message=`Ein Tier wurde zu ${yield} Nahrung verarbeitet.`;render()}
+function advance(){if(G.players.every(x=>x.used.length>=x.family)){endRound();return}for(let s=1;s<=G.players.length;s++){let i=(G.current+s)%G.players.length;if(G.players[i].used.length<G.players[i].family){G.current=i;return}}}
+function skip(){if(!canUse('pass'))return;p().used.push('pass');G.message='Ein Arbeiter setzt diese Runde aus.';advance();render()}
+function breed(q){for(let k of ['sheep','boar','cattle'])if(q.animals[k]>=2){let cap=animalCapacity(q)-animalsTotal(q);if(cap>0)q.animals[k]++;}}
+function harvest(){G.players.forEach(q=>{
+ let grain=0,veg=0;q.farm=q.farm.map(x=>{if(x==='cropgrain'){grain++;return'field'}if(x==='cropveg'){veg++;return'field'}return x});
+ q.res.grain+=grain*2;q.res.veg+=veg; // harvested crops include seed yield
+ if(cardHas(q,'Kräutergarten'))q.res.food++;
+ if(cardHas(q,'Gemüsegarten'))q.res.veg++;
+ if(cardHas(q,'Milchkrug')&&q.animals.cattle>0)q.res.food++;
+ breed(q);
+ let need=q.family*2,food=q.res.food,pay=Math.min(need,food);q.res.food-=pay;let short=need-pay;
+ // optional grain and vegetables may be eaten at one food each in this simplified model
+ if(short>0&&q.res.grain>0){let n=Math.min(short,q.res.grain);q.res.grain-=n;pay+=n;short-=n}
+ if(short>0&&q.res.veg>0){let n=Math.min(short,q.res.veg);q.res.veg-=n;pay+=n;short-=n}
+ q.debt+=short;G.log.push({round:G.round,name:q.name,need,pay,short,breed:animalsTotal(q)});
+ });}
+function replenish(){G.stack.wood+=3;G.stack.clay+=2;G.stack.reed+=1;G.stack.stone+=1;G.stack.fish+=1;G.market={sheep:3,boar:2,cattle:2};}
+function endRound(){if(harvestRound())harvest();if(G.round===14){G.finished=true;G.message='Das Spiel ist beendet. Die Schlusswertung steht bereit.';save();return}G.round++;G.players.forEach(x=>x.used=[]);G.occupied=[];G.current=0;replenish();G.message=harvestRound()?'Neue Runde – bereitet euch auf die nächste Ernte vor.':'Eine neue Runde beginnt.';save()}
+function score(q){let fields=countPlots(q,'field'),pastures=countPlots(q,'pasture'),unused=countPlots(q,'empty'),animals=animalsTotal(q);let crop=countPlots(q,'cropgrain')+countPlots(q,'cropveg');let pts=0;pts+=Math.min(fields,5)-Math.max(0,5-fields);pts+=Math.min(pastures,5)-Math.max(0,5-pastures);pts+=Math.min(q.animals.sheep,4)+Math.min(q.animals.boar,4)+Math.min(q.animals.cattle,4);pts+=Math.min(q.family,5);pts+=q.rooms;pts+=countPlots(q,'stable');pts+=q.cards.length;pts+=q.res.grain+q.res.veg+Math.floor(q.res.food/2);pts+=crop;pts-=Math.floor(unused/2);pts-=q.debt*3;return pts}
+function render(){
+ if(!G)return;$('#round').textContent=G.finished?'Spiel beendet':'Runde '+G.round+' / 14';$('#stage').textContent='Abschnitt '+stage()+(harvestRound()?' · Ernte':'');$('#pips').innerHTML=Array.from({length:14},(_,i)=>`<i class="pip ${i<G.round?'done':''}"></i>`).join('');
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));let q=p(),html='';
+ if(tab==='spiel')html=players()+`<div class="card"><div class="row"><div><div class="muted">Am Zug</div><h2 class="title">${q.name}</h2></div><b>${q.used.length}/${q.family} Arbeiter</b></div>${resource(q)}</div>${G.message?`<div class="note">${G.message}</div>`:''}${G.finished?`<div class="card"><h2 class="title">Das Spiel ist beendet!</h2><button class="primary" onclick="tab='wertung';render()">Zur Schlusswertung</button></div>`:`<div class="card"><h2 class="title">Aktionsfelder</h2><div class="muted" style="margin-bottom:10px">Jedes Feld ist pro Runde nur einmal nutzbar. Rohstofffelder füllen sich zu Rundenbeginn wieder auf.</div><div class="actions">${actions.map(a=>`<button class="act" onclick="use('${a.id}')" ${!canUse(a.id)?'disabled':''}><b>${a.icon} ${a.name}</b><small>${a.desc}${a.stack?' · Vorrat: '+(G.stack[a.stack]||0):''}</small></button>`).join('')}</div><button class="primary secondary" onclick="skip()" ${q.used.length>=q.family?'disabled':''}>Arbeiter aussetzen</button></div>`}<div class="card"><div class="row"><b>Familie</b><span>${'👤'.repeat(q.family)}</span></div><div class="row"><span class="muted">Nächste Ernte</span><b>${harvests.find(x=>x>=G.round)||'–'}</b></div><div class="row"><span class="muted">Tierkapazität</span><b>${animalCapacity(q)} Plätze · ${animalsTotal(q)} Tiere</b></div></div>`;
+ if(tab==='hof')html=players()+`<div class="card"><div class="row"><h2 class="title">${q.name}s Hof</h2><span class="muted">5 × 3 Felder</span></div><div class="farm">${q.farm.map(x=>`<div class="plot ${['house'].includes(x)?'house':['field','cropgrain','cropveg'].includes(x)?(x==='field'?'field':'crop'):x==='pasture'?'pasture':x==='stable'?'stable':''}">${({empty:'＋',house:'🏠',field:'🟫',cropgrain:'🌾',cropveg:'🥕',pasture:'🐑',stable:'🐴'})[x]}<small>${({empty:'frei',house:'Wohnraum',field:'Acker',cropgrain:'Getreide',cropveg:'Gemüse',pasture:'Weide',stable:'Stall'})[x]}</small></div>`).join('')}</div><p class="muted">Ein Weidenfeld bietet 2 Tierplätze, ein Stall 1 Tierplatz. Freie Plätze werden bei der Aufnahme von Tieren genutzt.</p></div><div class="card">${resource(q)}</div>`;
+ if(tab==='tiere')html=players()+`<div class="card"><h2 class="title">Tierhaltung von ${q.name}</h2><div class="two">${[['sheep','🐑','Schafe'],['boar','🐗','Wildschweine'],['cattle','🐄','Rinder']].map(([k,ic,n])=>`<div class="playing"><div class="animal">${ic}</div><b>${n}</b><div style="font-size:22px">${q.animals[k]}</div></div>`).join('')}</div><div class="line"><span>Tierplätze</span><b>${animalCapacity(q)}</b></div><div class="line"><span>Belegte Plätze</span><b>${animalsTotal(q)}</b></div><div class="line"><span>Freie Plätze</span><b>${Math.max(0,animalCapacity(q)-animalsTotal(q))}</b></div><p class="muted">Bei jeder Ernte kann sich eine Tierart vermehren, wenn mindestens zwei Tiere dieser Art vorhanden sind und ein freier Platz besteht.</p>${cardHas(q,'Kochstelle')?'<button class="primary" onclick="convertAnimals()">Ein Tier in Nahrung umwandeln</button>':'<div class="note">Baue zuerst eine Kochstelle, um Tiere in Nahrung umzuwandeln.</div>'}</div><div class="card"><h2 class="title">Tiermarkt</h2><p class="muted">Aufnahme über die Aktionsfelder im Spiel. Der Markt wird zu Beginn jeder Runde erneuert.</p><div class="line"><span>🐑 Schafe verfügbar</span><b>${G.market.sheep}</b></div><div class="line"><span>🐗 Wildschweine verfügbar</span><b>${G.market.boar}</b></div><div class="line"><span>🐄 Rinder verfügbar</span><b>${G.market.cattle}</b></div></div>`;
+ if(tab==='karten')html=players()+`<div class="card"><h2 class="title">Hofkarten</h2><div class="cards">${q.cards.length?q.cards.map(c=>`<div class="playing"><b>${c[0]}</b><small>${c[1]}</small></div>`).join(''):'<p class="muted">Noch keine Karten gezogen.</p>'}</div><p class="muted">Die Karten sind eigenständige Prototyp-Karten mit vereinfachten Effekten.</p></div>`;
+ if(tab==='wertung')html=`<div class="card"><h2 class="title">${G.finished?'Schlusswertung':'Zwischenstand'}</h2>${G.players.map(x=>`<div class="line"><div><b>${x.name}</b><div class="muted">Hof, Tiere, Familie, Vorräte und Karten</div></div><strong>${score(x)} Punkte</strong></div>`).join('')}<p class="muted">Vereinfachte eigene Wertung. Sie ist nicht identisch mit der offiziellen Agricola-Wertung.</p></div><div class="card"><h2 class="title">Ernteprotokoll</h2>${G.log.length?G.log.map(x=>`<div class="line"><span>Runde ${x.round} · ${x.name}: Bedarf ${x.need}, bezahlt ${x.pay}</span><b>${x.short?'Fehlmenge '+x.short:'✓'}</b></div>`).join(''):'<span class="muted">Noch keine Ernte.</span>'}</div><div class="two"><button class="secondary" onclick="save();alert('Spielstand gespeichert.')">Speichern</button><button class="danger" onclick="if(confirm('Spiel wirklich beenden und löschen?')){localStorage.removeItem('hofleben_save');G=null;setup()}">Spiel löschen</button></div><button class="primary" onclick="G=null;setup()">Neues Spiel</button>`;
+ $('#main').innerHTML=html;save();
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.tab;render()}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if(!load())setup();
+</script></body></html>
